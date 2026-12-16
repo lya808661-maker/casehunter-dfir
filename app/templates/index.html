@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <title>CaseHunter — منصة التحقيق الجنائي الرقمي</title>
+  <style>
+    body { font-family: Tahoma, Arial, sans-serif; background: #0f172a; color: #e2e8f0; margin: 0; padding: 24px; }
+    .container { max-width: 1200px; margin: auto; }
+    .header { display: flex; justify-content: space-between; align-items: center; background: #1e293b; padding: 16px 24px; border-radius: 12px; margin-bottom: 20px; }
+    .grid { display: grid; grid-template-columns: 320px 1fr; gap: 20px; }
+    .card { background: #1e293b; border-radius: 12px; padding: 18px; margin-bottom: 18px; border: 1px solid #334155; }
+    h1, h2, h3 { margin-top: 0; color: #38bdf8; }
+    input, textarea, select { width: 100%; padding: 8px 10px; margin: 6px 0 12px; border-radius: 8px; border: 1px solid #475569; background: #0f172a; color: #f8fafc; box-sizing: border-box; }
+    button, .btn { background: #0284c7; color: #fff; border: none; padding: 9px 14px; border-radius: 8px; cursor: pointer; text-decoration: none; display: inline-block; font-size: 14px; }
+    button:hover, .btn:hover { background: #0369a1; }
+    .btn-warn { background: #d97706; }
+    .btn-warn:hover { background: #b45309; }
+    .btn-success { background: #059669; }
+    .btn-success:hover { background: #047857; }
+    .case-item { display: block; padding: 10px; border-radius: 8px; background: #0f172a; color: #e2e8f0; text-decoration: none; margin-bottom: 8px; border: 1px solid #334155; }
+    .case-item.active { border-color: #38bdf8; background: #172554; }
+    .finding { background: #450a0a; border: 1px solid #dc2626; padding: 10px 14px; border-radius: 8px; margin-bottom: 10px; }
+    .flagged { color: #fca5a5; font-weight: bold; }
+    .log-row { font-size: 13px; padding: 8px 0; border-bottom: 1px solid #334155; }
+    code { font-size: 12px; color: #93c5fd; word-break: break-all; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <div>
+        <h1>CaseHunter DFIR</h1>
+        <div>نظام متكامل للتحقيق الجنائي الرقمي، الصيد، وسلسلة العهدة</div>
+      </div>
+      {% if selected_case %}
+      <div>
+        <form action="/cases/{{ selected_case.id }}/simulate" method="post" style="display:inline;">
+          <button type="submit" class="btn-warn">محاكاة هجوم فورية</button>
+        </form>
+        <a href="/cases/{{ selected_case.id }}/report" target="_blank" class="btn btn-success">تصدير التقرير (JSON)</a>
+      </div>
+      {% endif %}
+    </div>
+
+    <div class="grid">
+      <div>
+        <div class="card">
+          <h3>القضايا المفتوحة</h3>
+          {% for c in cases %}
+            <a href="/?case_id={{ c.id }}" class="case-item {% if selected_case and c.id == selected_case.id %}active{% endif %}">
+              <strong>{{ c.case_code }}</strong> — {{ c.title }}
+            </a>
+          {% endfor %}
+        </div>
+
+        <div class="card">
+          <h3>فتح قضية جديدة</h3>
+          <form action="/cases/create" method="post">
+            <label>رمز القضية</label>
+            <input type="text" name="case_code" placeholder="CH-2026-002" required />
+            <label>عنوان القضية</label>
+            <input type="text" name="title" placeholder="اختراق خادم ويب" required />
+            <label>الخطورة</label>
+            <select name="severity">
+              <option value="low">منخفضة</option>
+              <option value="medium">متوسطة</option>
+              <option value="high" selected>عالية</option>
+              <option value="critical">حرجة</option>
+            </select>
+            <label>الوصف</label>
+            <textarea name="description" rows="2"></textarea>
+            <button type="submit">إنشاء القضية</button>
+          </form>
+        </div>
+      </div>
+
+      <div>
+        {% if selected_case %}
+        <div class="card">
+          <h2>{{ selected_case.case_code }} — {{ selected_case.title }}</h2>
+          <p>{{ selected_case.description }}</p>
+        </div>
+
+        <div class="card">
+          <h3>نتائج الصيد المشبوهة ({{ findings|length }})</h3>
+          {% for f in findings %}
+            <div class="finding">
+              <div><strong>[{{ f.severity|upper }}] {{ f.rule_name }}</strong> — <code>{{ f.host }}</code></div>
+              <div>{{ f.reason }}</div>
+              <small>{{ f.timestamp }}</small>
+            </div>
+          {% else %}
+            <p>لا توجد نتائج صيد بعد. اضغط على "محاكاة هجوم فورية" لتجربة المحرك.</p>
+          {% endfor %}
+        </div>
+
+        <div class="card">
+          <h3>الأدلة الرقمية وسلامة التجزئة ({{ evidences|length }})</h3>
+          {% for ev in evidences %}
+            <div class="log-row">
+              <div><strong>{{ ev.filename }}</strong> (الوكيل: {{ ev.collector_id }})</div>
+              <div>SHA-256: <code>{{ ev.sha256_hash }}</code></div>
+              <form action="/evidences/{{ ev.id }}/verify" method="post" style="margin-top:6px;">
+                <button type="submit">التحقق من سلامة الـ Hash</button>
+              </form>
+            </div>
+          {% else %}
+            <p>لم يتم رفع أدلة لهذه القضية بعد.</p>
+          {% endfor %}
+        </div>
+
+        <div class="card">
+          <h3>الخط الزمني للأحداث ({{ events|length }})</h3>
+          {% for e in events %}
+            <div class="log-row {% if e.flagged %}flagged{% endif %}">
+              [{{ e.timestamp }}] [{{ e.source }}] {{ e.summary }}
+            </div>
+          {% else %}
+            <p>لا توجد أحداث زمنية مسجلة.</p>
+          {% endfor %}
+        </div>
+
+        <div class="card">
+          <h3>سلسلة العهدة وسجل التدقيق ({{ custody_logs|length }})</h3>
+          {% for log in custody_logs %}
+            <div class="log-row">
+              <strong>{{ log.action }}</strong> بواسطة <em>{{ log.actor }}</em> — {{ log.details }}
+              <div><small>{{ log.created_at }}</small></div>
+            </div>
+          {% endfor %}
+        </div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</body>
+</html>
